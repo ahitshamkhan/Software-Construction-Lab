@@ -16,6 +16,11 @@ public class CD extends Item {
         return numberOfTracks;
     }
 
+    public void printShortSummary() {
+        System.out.println("CD titled " + getTitle());
+    }
+
+
     @Override
     public void print() {
         System.out.print("CD: ");

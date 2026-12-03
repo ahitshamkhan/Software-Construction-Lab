@@ -61,5 +61,12 @@ public class Main {
         db3.addItem(game2);
 
         db3.list();
+
+        System.out.println("========== EXERCISE 8.6 ==========");
+
+        CD cd5 = new CD("Hybrid Theory", "Linkin Park", 12, 38);
+        Video video3 = new Video("Interstellar", "Christopher Nolan", 169);
+
+        cd5.printShortSummary();
     }
 }

@@ -27,6 +27,10 @@ public class Item {
         return gotIt;
     }
 
+    public String getTitle() {
+        return title;
+    }
+
     public void print() {
         System.out.print(title + " (" + playingTime + " mins)");
         if (gotIt) {
