@@ -1,46 +1,26 @@
-public class CD {
-    private String Title;
-    private String Artist;
-    private int NumberofTracks;
-    private int PlayingTime;
-    private boolean Gotit;
-    private String Commnent;
+public class CD extends Item {
+    private String artist;
+    private int numberOfTracks;
 
-    public CD(String title,String artist, int numberofTracks,int playingtime){
-        this.Title=title;
-        this.Artist=artist;
-        this.NumberofTracks=numberofTracks;
-        this.PlayingTime=playingtime;
-        Gotit=false;
-        Commnent=null;
+    public CD(String title, String artist, int numberOfTracks, int playingTime) {
+        super(title, playingTime);
+        this.artist = artist;
+        this.numberOfTracks = numberOfTracks;
     }
 
-    public void setComment(String comment) {
-        this.Commnent = comment;
+    public String getArtist() {
+        return artist;
     }
 
-    public String getComment() {
-        return Commnent;
+    public int getNumberOfTracks() {
+        return numberOfTracks;
     }
 
-    public void setOwn(boolean ownIt) {
-        Gotit = ownIt;
-    }
-
-    public boolean getOwn() {
-        return Gotit;
-    }
-
+    @Override
     public void print() {
-        System.out.print("CD: " + Title + " (" + PlayingTime + " mins)");
-        if (Gotit) {
-            System.out.println("*");
-        } else {
-            System.out.println();
-        }
-        System.out.println("    " + Artist);
-        System.out.println("    tracks: " + NumberofTracks);
-        System.out.println("    " + Commnent);
+        System.out.print("CD: ");
+        super.print();
+        System.out.println("    " + artist);
+        System.out.println("    tracks: " + numberOfTracks);
     }
-
 }

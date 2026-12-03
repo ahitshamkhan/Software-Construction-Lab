@@ -1,46 +1,19 @@
-public class Video {
-    private String title;
+public class Video extends Item {
     private String director;
-    private int playingTime;
-    private boolean gotIt;
-    private String comment;
 
     public Video(String title, String director, int playingTime) {
-        this.title = title;
+        super(title, playingTime);
         this.director = director;
-        this.playingTime = playingTime;
-        gotIt = false;
-        comment = null;
     }
 
-
-    public void setComment(String comment) {
-        this.comment = comment;
+    public String getDirector() {
+        return director;
     }
 
-
-    public String getComment() {
-        return comment;
-    }
-
-
-    public void setOwn(boolean ownIt) {
-        gotIt = ownIt;
-    }
-
-
-    public boolean getOwn() {
-        return gotIt;
-    }
-
+    @Override
     public void print() {
-        System.out.print("video: " + title + " (" + playingTime + " mins)");
-        if (gotIt) {
-            System.out.println("*");
-        } else {
-            System.out.println();
-        }
+        System.out.print("video: ");
+        super.print();
         System.out.println("    " + director);
-        System.out.println("    " + comment);
     }
 }

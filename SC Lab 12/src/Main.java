@@ -25,5 +25,16 @@ public class Main {
         cd3.setComment("Best album ever!");
         System.out.println("-After adding comment-");
         db2.list();
+
+        System.out.println("TASK 3");
+        CD cd4 = new CD("Back in Black", "AC/DC", 10, 42);
+        System.out.println("Artist: " + cd4.getArtist());
+        System.out.println("Tracks: " + cd4.getNumberOfTracks());
+        cd4.setComment("Great rock album");
+        cd4.setOwn(true);
+        System.out.println("Comment: " + cd4.getComment());
+        System.out.println("Own it: " + cd4.getOwn());
+
+        cd4.print();
     }
 }
