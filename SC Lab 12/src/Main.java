@@ -10,16 +10,16 @@ public class Main {
 
         Database db = new Database();
 
-        db.addCD(cd1);
-        db.addCD(cd2);
-        db.addVideo(video1);
-        db.addVideo(video2);
+        //db.addCD(cd1);
+        //db.addCD(cd2);
+        //db.addVideo(video1);
+        //db.addVideo(video2);
         db.list();
 
         System.out.println("========== TASK 2 ==========");
         CD cd3 = new CD("Dark Side of the Moon", "Pink Floyd", 10, 43);
         Database db2 = new Database();
-        db2.addCD(cd3);
+        //db2.addCD(cd3);
         System.out.println("-Before adding comment-");
         db2.list();
         cd3.setComment("Best album ever!");
@@ -36,5 +36,30 @@ public class Main {
         System.out.println("Own it: " + cd4.getOwn());
 
         cd4.print();
+
+        System.out.println("=TASK 4 =");
+
+        VideoGame game1 = new VideoGame("FIFA 25", "PlayStation 5", 4, 90);
+        VideoGame game2 = new VideoGame("Minecraft", "PC", 8, 120);
+
+        // Test VideoGame's own methods
+        System.out.println("Platform: " + game1.getPlatform());
+        System.out.println("Max players: " + game1.getMaxPlayers());
+
+        // Test inherited methods (from Item)
+        game1.setComment("Fun with friends");
+        game1.setOwn(true);
+        System.out.println("Comment: " + game1.getComment());
+        System.out.println("Own it: " + game1.getOwn());
+        System.out.println("Game 2 owned? " + game2.getOwn());   // default false
+
+        // Test storing games in the database (with other item types)
+        Database db3 = new Database();
+        db3.addItem(cd1);
+        db3.addItem(video1);
+        db3.addItem(game1);
+        db3.addItem(game2);
+
+        db3.list();
     }
 }
