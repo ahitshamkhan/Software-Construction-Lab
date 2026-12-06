@@ -19,10 +19,12 @@ public class Ticket {
     private final int totalPrice;
     private final int amountPaid;
     private final int changeReturned;
+    private final String changeBreakdown;
     private final LocalDateTime issueTime;
 
     public Ticket(String id, Route route, TicketType type, Category category, int quantity,
-                  int totalPrice, int amountPaid, int changeReturned, LocalDateTime issueTime) {
+                  int totalPrice, int amountPaid, int changeReturned, String changeBreakdown,
+                  LocalDateTime issueTime) {
         this.id = id;
         this.route = route;
         this.type = type;
@@ -31,6 +33,7 @@ public class Ticket {
         this.totalPrice = totalPrice;
         this.amountPaid = amountPaid;
         this.changeReturned = changeReturned;
+        this.changeBreakdown = changeBreakdown;
         this.issueTime = issueTime;
     }
 
@@ -66,6 +69,10 @@ public class Ticket {
         return changeReturned;
     }
 
+    public String getChangeBreakdown() {
+        return changeBreakdown;
+    }
+
     public LocalDateTime getIssueTime() {
         return issueTime;
     }
@@ -85,6 +92,7 @@ public class Ticket {
         sb.append(String.format(ROW, "Total", "Rs " + totalPrice));
         sb.append(String.format(ROW, "Paid", "Rs " + amountPaid));
         sb.append(String.format(ROW, "Change", "Rs " + changeReturned));
+        sb.append(String.format(ROW, "Notes", changeBreakdown));
         sb.append(LINE).append('\n');
         sb.append("  Thank you for using MetroGo!\n");
         sb.append(LINE).append('\n');

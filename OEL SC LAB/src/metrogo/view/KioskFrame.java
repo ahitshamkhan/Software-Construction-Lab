@@ -11,7 +11,10 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 public class KioskFrame extends JFrame {
@@ -49,6 +52,7 @@ public class KioskFrame extends JFrame {
     private static final String CMD_BUY = "BUY";
     private static final String CMD_CANCEL = "CANCEL";
     private static final String CMD_RESET = "RESET";
+    private static final String CMD_ADMIN = "ADMIN";
 
     private final TicketMachine machine;
     private final ActionListener handler = new ControlHandler();
@@ -81,6 +85,7 @@ public class KioskFrame extends JFrame {
         JPanel root = new JPanel(new BorderLayout(GAP, GAP));
         root.setBorder(BorderFactory.createEmptyBorder(GAP, GAP, GAP, GAP));
         setContentPane(root);
+        setJMenuBar(buildMenuBar());
 
         root.add(buildHeader(), BorderLayout.NORTH);
         root.add(buildOptionsPanel(), BorderLayout.WEST);
@@ -89,6 +94,21 @@ public class KioskFrame extends JFrame {
         root.add(buildStatusBar(), BorderLayout.SOUTH);
 
         refreshDisplay();
+    }
+
+    private JMenuBar buildMenuBar() {
+        JMenu adminMenu = new JMenu("Admin");
+        adminMenu.setMnemonic(KeyEvent.VK_A);
+
+        JMenuItem adminItem = new JMenuItem("Admin Panel...");
+        adminItem.setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_A,
+                InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK));
+        register(adminItem, CMD_ADMIN);
+        adminMenu.add(adminItem);
+
+        JMenuBar menuBar = new JMenuBar();
+        menuBar.add(adminMenu);
+        return menuBar;
     }
 
     private JPanel buildHeader() {
@@ -282,7 +302,8 @@ public class KioskFrame extends JFrame {
         resetForm();
 
         JOptionPane.showMessageDialog(this,
-                "Ticket printed! Please collect your change: " + CURRENCY + ticket.getChangeReturned(),
+                "Ticket printed!\nChange: " + CURRENCY + ticket.getChangeReturned()
+                        + "\nNotes: " + ticket.getChangeBreakdown(),
                 "Purchase Successful", JOptionPane.INFORMATION_MESSAGE);
         setStatus("Ticket " + ticket.getId() + " issued. Ready for next passenger.");
     }
@@ -310,6 +331,26 @@ public class KioskFrame extends JFrame {
                     "Machine reset. Refunded: " + CURRENCY + refunded,
                     "Reset", JOptionPane.INFORMATION_MESSAGE);
         }
+        setStatus(WELCOME_MSG);
+    }
+
+    private void handleAdmin() {
+        JPasswordField passwordField = new JPasswordField(15);
+        int choice = JOptionPane.showConfirmDialog(this, passwordField, "Enter Admin Password",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (choice != JOptionPane.OK_OPTION) {
+            return;
+        }
+
+        char[] password = passwordField.getPassword();
+        boolean valid = machine.checkAdminPassword(password);
+        Arrays.fill(password, '0');
+
+        if (!valid) {
+            showError("Incorrect admin password.");
+            return;
+        }
+        new AdminDialog(this, machine).setVisible(true);
         setStatus(WELCOME_MSG);
     }
 
@@ -386,6 +427,9 @@ public class KioskFrame extends JFrame {
                     break;
                 case CMD_RESET:
                     handleReset();
+                    break;
+                case CMD_ADMIN:
+                    handleAdmin();
                     break;
                 default:
                     setStatus("Unknown command: " + command);
