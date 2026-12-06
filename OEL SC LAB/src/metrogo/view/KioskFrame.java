@@ -1,17 +1,26 @@
 package metrogo.view;
 
+import metrogo.model.Category;
+import metrogo.model.Route;
+import metrogo.model.Ticket;
+import metrogo.model.TicketMachine;
+import metrogo.model.TicketType;
+import metrogo.model.exceptions.TicketMachineException;
+
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.util.ArrayList;
+import java.util.List;
 
 public class KioskFrame extends JFrame {
 
     private static final String TITLE = "MetroGo - Self-Service Ticket Machine";
-    private static final int WIDTH = 900;
-    private static final int HEIGHT = 600;
-    private static final int MIN_WIDTH = 750;
-    private static final int MIN_HEIGHT = 500;
+    private static final int WIDTH = 950;
+    private static final int HEIGHT = 620;
+    private static final int MIN_WIDTH = 800;
+    private static final int MIN_HEIGHT = 520;
     private static final int GAP = 10;
     private static final int BUTTON_GAP = 6;
 
@@ -26,22 +35,13 @@ public class KioskFrame extends JFrame {
 
     private static final String WELCOME_MSG = "Welcome! Please select a route.";
     private static final String RECEIPT_PLACEHOLDER = "Your ticket / receipt will appear here.";
+    private static final String ROUTE_PLACEHOLDER = "-- Select Route --";
+    private static final String OUT_OF_PAPER_MSG = "Out of paper - machine unavailable. Please contact staff.";
     private static final String CURRENCY = "Rs ";
-
-    private static final String[] ROUTES = {
-            "-- Select Route --", "Saddar - Clifton", "Saddar - Gulshan",
-            "Airport - Tower", "Korangi - Nazimabad"
-    };
-    private static final String[] CATEGORIES = {"Adult", "Child", "Senior"};
-    private static final int[] DENOMINATIONS = {10, 20, 50, 100, 500};
-
-    private static final int QTY_DEFAULT = 1;
-    private static final int QTY_MIN = 1;
-    private static final int QTY_MAX = 10;
-    private static final int QTY_STEP = 1;
 
     private static final String CMD_ROUTE = "ROUTE";
     private static final String CMD_CATEGORY = "CATEGORY";
+    private static final String CMD_QUANTITY = "QUANTITY";
     private static final String CMD_SINGLE = "TYPE_SINGLE";
     private static final String CMD_RETURN = "TYPE_RETURN";
     private static final String CMD_DAY_PASS = "TYPE_DAY_PASS";
@@ -50,14 +50,17 @@ public class KioskFrame extends JFrame {
     private static final String CMD_CANCEL = "CANCEL";
     private static final String CMD_RESET = "RESET";
 
+    private final TicketMachine machine;
     private final ActionListener handler = new ControlHandler();
+    private final List<JButton> noteButtons = new ArrayList<>();
+    private boolean updatingForm;
 
     private JLabel statusLabel;
-    private JComboBox<String> routeBox;
+    private JComboBox<Route> routeBox;
     private JRadioButton singleRadio;
     private JRadioButton returnRadio;
     private JRadioButton dayPassRadio;
-    private JComboBox<String> categoryBox;
+    private JComboBox<Category> categoryBox;
     private JSpinner quantitySpinner;
     private JLabel fareLabel;
     private JTextArea receiptArea;
@@ -66,8 +69,10 @@ public class KioskFrame extends JFrame {
     private JButton cancelButton;
     private JButton resetButton;
 
-    public KioskFrame() {
+    public KioskFrame(TicketMachine machine) {
         super(TITLE);
+        this.machine = machine;
+
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(WIDTH, HEIGHT);
         setMinimumSize(new Dimension(MIN_WIDTH, MIN_HEIGHT));
@@ -82,6 +87,8 @@ public class KioskFrame extends JFrame {
         root.add(buildReceiptPanel(), BorderLayout.CENTER);
         root.add(buildRightPanel(), BorderLayout.EAST);
         root.add(buildStatusBar(), BorderLayout.SOUTH);
+
+        refreshDisplay();
     }
 
     private JPanel buildHeader() {
@@ -100,13 +107,15 @@ public class KioskFrame extends JFrame {
         JPanel panel = new JPanel();
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
 
-        routeBox = new JComboBox<>(ROUTES);
+        routeBox = new JComboBox<>(machine.getRoutes().toArray(new Route[0]));
+        routeBox.setRenderer(new RoutePlaceholderRenderer());
+        routeBox.setSelectedIndex(-1);
         register(routeBox, CMD_ROUTE);
         panel.add(titledRow("1. Destination / Route", routeBox));
 
-        singleRadio = new JRadioButton("Single", true);
-        returnRadio = new JRadioButton("Return");
-        dayPassRadio = new JRadioButton("Day Pass");
+        singleRadio = new JRadioButton(TicketType.SINGLE.toString(), true);
+        returnRadio = new JRadioButton(TicketType.RETURN.toString());
+        dayPassRadio = new JRadioButton(TicketType.DAY_PASS.toString());
         ButtonGroup typeGroup = new ButtonGroup();
         typeGroup.add(singleRadio);
         typeGroup.add(returnRadio);
@@ -116,17 +125,17 @@ public class KioskFrame extends JFrame {
         register(dayPassRadio, CMD_DAY_PASS);
         panel.add(titledRow("2. Ticket Type", singleRadio, returnRadio, dayPassRadio));
 
-        categoryBox = new JComboBox<>(CATEGORIES);
+        categoryBox = new JComboBox<>(Category.values());
         register(categoryBox, CMD_CATEGORY);
         panel.add(titledRow("3. Passenger Category", categoryBox));
 
-        quantitySpinner = new JSpinner(
-                new SpinnerNumberModel(QTY_DEFAULT, QTY_MIN, QTY_MAX, QTY_STEP));
-        quantitySpinner.addChangeListener(e ->
-                setStatus("Quantity changed to " + quantitySpinner.getValue()));
+        quantitySpinner = new JSpinner(new SpinnerNumberModel(
+                TicketMachine.MIN_QUANTITY, TicketMachine.MIN_QUANTITY, TicketMachine.MAX_QUANTITY, 1));
+        quantitySpinner.addChangeListener(e -> handler.actionPerformed(
+                new ActionEvent(quantitySpinner, ActionEvent.ACTION_PERFORMED, CMD_QUANTITY)));
         panel.add(titledRow("4. Quantity", quantitySpinner));
 
-        fareLabel = new JLabel(CURRENCY + 0);
+        fareLabel = new JLabel();
         panel.add(titledRow("Total Fare", fareLabel));
         fareLabel.setFont(BOLD_FONT);
 
@@ -150,8 +159,6 @@ public class KioskFrame extends JFrame {
         receiptArea = new JTextArea(RECEIPT_PLACEHOLDER);
         receiptArea.setEditable(false);
         receiptArea.setFont(MONO_FONT);
-        receiptArea.setLineWrap(true);
-        receiptArea.setWrapStyleWord(true);
 
         JScrollPane scrollPane = new JScrollPane(receiptArea);
 
@@ -172,13 +179,14 @@ public class KioskFrame extends JFrame {
         JPanel moneyPanel = new JPanel(new GridLayout(0, 2, BUTTON_GAP, BUTTON_GAP));
         moneyPanel.setBorder(BorderFactory.createTitledBorder("Insert Money"));
 
-        for (int note : DENOMINATIONS) {
+        for (int note : TicketMachine.DENOMINATIONS) {
             JButton noteButton = makeButton(CURRENCY + note, CMD_INSERT + note);
             noteButton.setToolTipText("Insert a " + CURRENCY + note + " note");
+            noteButtons.add(noteButton);
             moneyPanel.add(noteButton);
         }
 
-        balanceLabel = new JLabel("Balance: " + CURRENCY + 0, SwingConstants.CENTER);
+        balanceLabel = new JLabel("", SwingConstants.CENTER);
         balanceLabel.setFont(BOLD_FONT);
         moneyPanel.add(balanceLabel);
         return moneyPanel;
@@ -193,6 +201,10 @@ public class KioskFrame extends JFrame {
         buyButton.setForeground(Color.WHITE);
         cancelButton = makeButton("Cancel", CMD_CANCEL);
         resetButton = makeButton("Reset", CMD_RESET);
+
+        buyButton.setToolTipText("Select a route first");
+        cancelButton.setToolTipText("Refund all inserted money");
+        resetButton.setToolTipText("Clear all selections");
 
         actionPanel.add(buyButton);
         actionPanel.add(cancelButton);
@@ -212,7 +224,7 @@ public class KioskFrame extends JFrame {
         button.addActionListener(handler);
     }
 
-    private void register(JComboBox<String> comboBox, String command) {
+    private void register(JComboBox<?> comboBox, String command) {
         comboBox.setActionCommand(command);
         comboBox.addActionListener(handler);
     }
@@ -230,45 +242,163 @@ public class KioskFrame extends JFrame {
         statusLabel.setText(" " + message);
     }
 
+    private void handleOptionChange() throws TicketMachineException {
+        Route route = (Route) routeBox.getSelectedItem();
+        if (route != null) {
+            machine.selectRoute(route);
+        }
+        machine.setTicketType(selectedTicketType());
+        machine.setCategory((Category) categoryBox.getSelectedItem());
+        machine.setQuantity((Integer) quantitySpinner.getValue());
+
+        if (machine.isRouteSelected()) {
+            setStatus(String.format("%s | %s | %s | x%d  ->  Fare %s%d",
+                    route.getName(), machine.getTicketType(), machine.getCategory(),
+                    machine.getQuantity(), CURRENCY, machine.calculateFare()));
+        } else {
+            setStatus(WELCOME_MSG);
+        }
+    }
+
+    private TicketType selectedTicketType() {
+        if (returnRadio.isSelected()) {
+            return TicketType.RETURN;
+        }
+        if (dayPassRadio.isSelected()) {
+            return TicketType.DAY_PASS;
+        }
+        return TicketType.SINGLE;
+    }
+
+    private void handleInsert(int amount) throws TicketMachineException {
+        machine.insertMoney(amount);
+        setStatus("Inserted " + CURRENCY + amount + ". Balance: " + CURRENCY + machine.getBalance());
+    }
+
+    private void handleBuy() throws TicketMachineException {
+        Ticket ticket = machine.buyTicket();
+        receiptArea.setText(ticket.toReceipt());
+        receiptArea.setCaretPosition(0);
+        resetForm();
+
+        JOptionPane.showMessageDialog(this,
+                "Ticket printed! Please collect your change: " + CURRENCY + ticket.getChangeReturned(),
+                "Purchase Successful", JOptionPane.INFORMATION_MESSAGE);
+        setStatus("Ticket " + ticket.getId() + " issued. Ready for next passenger.");
+    }
+
+    private void handleCancel() {
+        int refunded = machine.refund();
+        if (refunded == 0) {
+            setStatus("Nothing to refund.");
+            return;
+        }
+        JOptionPane.showMessageDialog(this,
+                "Transaction cancelled. Refunded: " + CURRENCY + refunded,
+                "Refund", JOptionPane.INFORMATION_MESSAGE);
+        setStatus("Refunded " + CURRENCY + refunded + ".");
+    }
+
+    private void handleReset() {
+        int refunded = machine.refund();
+        machine.resetSelection();
+        resetForm();
+        receiptArea.setText(RECEIPT_PLACEHOLDER);
+
+        if (refunded > 0) {
+            JOptionPane.showMessageDialog(this,
+                    "Machine reset. Refunded: " + CURRENCY + refunded,
+                    "Reset", JOptionPane.INFORMATION_MESSAGE);
+        }
+        setStatus(WELCOME_MSG);
+    }
+
+    private void resetForm() {
+        updatingForm = true;
+        routeBox.setSelectedIndex(-1);
+        singleRadio.setSelected(true);
+        categoryBox.setSelectedItem(Category.ADULT);
+        quantitySpinner.setValue(TicketMachine.MIN_QUANTITY);
+        updatingForm = false;
+    }
+
+    private void refreshDisplay() {
+        fareLabel.setText(CURRENCY + machine.calculateFare());
+        balanceLabel.setText("Balance: " + CURRENCY + machine.getBalance());
+        updateButtonStates();
+    }
+
+    private void updateButtonStates() {
+        boolean hasPaper = machine.hasPaper();
+
+        buyButton.setEnabled(hasPaper && machine.isRouteSelected());
+        cancelButton.setEnabled(machine.getBalance() > 0);
+        for (JButton noteButton : noteButtons) {
+            noteButton.setEnabled(hasPaper);
+        }
+
+        if (!hasPaper) {
+            setStatus(OUT_OF_PAPER_MSG);
+        }
+    }
+
+    private void showError(String message) {
+        JOptionPane.showMessageDialog(this, message, "Error", JOptionPane.ERROR_MESSAGE);
+        setStatus("Error: " + message);
+    }
+
     private class ControlHandler implements ActionListener {
         @Override
         public void actionPerformed(ActionEvent e) {
-            String command = e.getActionCommand();
-
-            if (command.startsWith(CMD_INSERT)) {
-                String amount = command.substring(CMD_INSERT.length());
-                setStatus("Insert Money clicked: " + CURRENCY + amount);
+            if (updatingForm) {
                 return;
             }
+            String command = e.getActionCommand();
+            try {
+                if (command.startsWith(CMD_INSERT)) {
+                    handleInsert(Integer.parseInt(command.substring(CMD_INSERT.length())));
+                } else {
+                    dispatch(command);
+                }
+            } catch (TicketMachineException ex) {
+                showError(ex.getMessage());
+            } catch (RuntimeException ex) {
+                showError("Unexpected error. Please try again.");
+            }
+            refreshDisplay();
+        }
 
+        private void dispatch(String command) throws TicketMachineException {
             switch (command) {
                 case CMD_ROUTE:
-                    setStatus("Route selected: " + routeBox.getSelectedItem());
-                    break;
                 case CMD_CATEGORY:
-                    setStatus("Category selected: " + categoryBox.getSelectedItem());
-                    break;
+                case CMD_QUANTITY:
                 case CMD_SINGLE:
-                    setStatus("Ticket type: Single");
-                    break;
                 case CMD_RETURN:
-                    setStatus("Ticket type: Return");
-                    break;
                 case CMD_DAY_PASS:
-                    setStatus("Ticket type: Day Pass");
+                    handleOptionChange();
                     break;
                 case CMD_BUY:
-                    setStatus("Buy clicked");
+                    handleBuy();
                     break;
                 case CMD_CANCEL:
-                    setStatus("Cancel clicked");
+                    handleCancel();
                     break;
                 case CMD_RESET:
-                    setStatus("Reset clicked");
+                    handleReset();
                     break;
                 default:
                     setStatus("Unknown command: " + command);
             }
+        }
+    }
+
+    private static class RoutePlaceholderRenderer extends DefaultListCellRenderer {
+        @Override
+        public Component getListCellRendererComponent(JList<?> list, Object value, int index,
+                                                      boolean isSelected, boolean cellHasFocus) {
+            Object shown = (value == null) ? ROUTE_PLACEHOLDER : value;
+            return super.getListCellRendererComponent(list, shown, index, isSelected, cellHasFocus);
         }
     }
 }
